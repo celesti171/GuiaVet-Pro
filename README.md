@@ -9,6 +9,7 @@ Aplicativo Android nativo em português, feito em Kotlin e XML. Organiza fichas 
 - Calculadora: m² (largura × comprimento), metro linear (comprimento) ou rolo fechado (unidades).
 - Sobra: quantidade base × (1 + sobra/100). A quantidade de m²/metros é arredondada para cima a duas casas; os rolos são arredondados para cima a unidades inteiras. Total = quantidade final × preço unitário + extras, arredondado a centavos.
 - Orçamentos: cadastro, edição, exclusão e compartilhamento de texto via WhatsApp ou menu do Android.
+- Painel administrativo local: PIN definido pelo usuário, bloqueio temporário após cinco tentativas, totais, backup completo e acesso ao histórico de versões. O PIN protege o painel, não restringe as telas normais nem criptografa o banco.
 - Armazenamento SQLite no aparelho, sem conta, sem backend e sem catálogo clínico pré-preenchido. O arquivo exportado pode conter as fichas e fotos em texto JSON; guarde-o em local privado.
 - As fotos por URL só são baixadas quando o usuário toca em carregar foto. Não fornecemos recomendação clínica ou posologia.
 
@@ -17,8 +18,8 @@ Aplicativo Android nativo em português, feito em Kotlin e XML. Organiza fichas 
 1. Abra a aba **Actions** do repositório.
 2. Selecione o workflow **Build APK** e a execução correspondente ao último commit. Se necessário, use **Run workflow** na branch main.
 3. Aguarde os testes, lint e build. Se a execução estiver verde, abra a seção **Artifacts**.
-4. Baixe **GuiaVet-Pro-debug**, extraia o ZIP e instale o arquivo `app-debug.apk` no aparelho Android (6.0 ou mais recente).
-5. O APK debug é apenas para testes. O Android pode solicitar autorização para instalar desse gerenciador de arquivos; não desative proteções globais. Não há publicação automática em loja.
+4. Baixe **GuiaVet-Pro-assinado**, extraia o ZIP e instale o arquivo `GuiaVet-Pro-assinado.apk` no aparelho Android (6.0 ou mais recente).
+5. O APK assinado da branch main tem assinatura permanente. O Android pode solicitar autorização para instalar desse gerenciador de arquivos; não desative proteções globais. Não há publicação automática em loja.
 
 ## Desenvolvimento
 
@@ -27,15 +28,16 @@ Use JDK 17, Gradle 8.9, SDK Android 35 e Android Gradle Plugin 8.7.3. O workflow
 No Android Studio, abra a raiz do repositório e sincronize usando Gradle 8.9. Para linha de comando, instale essa versão de Gradle e as plataformas Android necessárias:
 
 ```sh
-gradle testDebugUnitTest lintDebug assembleDebug
+gradle testDebugUnitTest lintDebug
 ```
 
-Saída: `app/build/outputs/apk/debug/app-debug.apk`.
+A compilação release assinada roda na branch main pelo GitHub Actions.
 Os testes em `QuoteCalculatorTest` cobrem área, metro linear, arredondamento de rolos, vírgula decimal e validação de entradas.
 
 ## Organização
 
 - `MainActivity`: menu inicial.
+- `AdminActivity`, `AdminPinStore`, `FullBackup`: painel local, PIN e backup unificado.
 - `MedicamentosActivity`: fichas, filtros, fotos e backups.
 - `CalculadoraActivity`: cálculos e orçamentos.
 - `DatabaseHelper`: persistência local.
@@ -43,7 +45,7 @@ Os testes em `QuoteCalculatorTest` cobrem área, metro linear, arredondamento de
 - `PhotoTools`: carregamento e compactação de imagens.
 - `res/layout/activity_shell.xml`: estrutura de interface XML e tema.
 
-### Formato de backup v1
+### Formato de backup de medicamentos v1
 
 ```json
 {"version":1,"medicamentos":[{"name":"Exemplo","active":"Princípio registrado","category":"Categoria","species":"","uses":"Uso cadastrado","alert":"","photoUrl":"","photo":"","favorite":false}]}
@@ -61,3 +63,35 @@ A compatibilidade com backups do HTML original inteiro não foi verificada, pois
 - Verificar abertura em tela pequena, teclado e rolagem.
 
 Guia de organização e cálculo; não substitui a orientação de médico-veterinário.
+
+## Atualizações assinadas (v0.2.0 em diante)
+
+Mantenha o identificador `br.com.guiavetpro`, aumente `versionCode` a cada versão
+e use sempre a mesma chave. O workflow verifica a impressão digital SHA-256
+do certificado antes de disponibilizar o APK assinado.
+
+A versão 0.1.0 foi construída com uma chave debug de CI; o primeiro APK
+assinado permanente pode ser incompatível com ela. Antes de qualquer
+reinstalação, exporte os medicamentos no app antigo e guarde os orçamentos
+via compartilhamento. A versão 0.1.0 não tinha backup de orçamentos.
+Nunca desinstale sem proteger seus dados. As próximas versões devem atualizar
+a 0.2.0 sem apagar o banco, desde que tenham o mesmo certificado e versionCode maior.
+
+No repositório, os dois segredos necessários são `GUIAVET_KEYSTORE_B64`
+(keystore PKCS12 em base64) e `GUIAVET_KEYSTORE_PASSWORD`. O alias é
+`guiavet-pro`. Não envie chaves ou senhas ao Git nem publique arquivos de
+recuperação. A chave está fora do repositório; preserve uma cópia segura
+do arquivo criptografado e da senha.
+
+## Painel administrativo e backup completo
+
+Na tela inicial, toque em **Abrir painel administrativo**. Configure um PIN
+de 6 a 12 dígitos e confirme. Ele é armazenado como hash PBKDF2 com sal
+aleatório; após cinco erros o painel bloqueia por 30 segundos.
+O PIN não fornece recuperação remota; mantenha-o em local seguro.
+
+O backup completo (formato v2) reúne medicamentos, fotos, favoritos e
+orçamentos, até 20 MB e 2.000 registros de cada tipo. A restauração
+adiciona apenas IDs ausentes em uma transação; não sobrescreve registros
+existentes e não inclui a configuração do PIN ou a chave de assinatura.
+O backup antigo v1 continua funcionando pela tela Medicamentos.
