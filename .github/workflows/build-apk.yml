@@ -22,8 +22,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configurar ferramentas Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
       - name: Instalar SDK Android
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Testes unitários, lint e APK
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Disponibilizar APK de testes
