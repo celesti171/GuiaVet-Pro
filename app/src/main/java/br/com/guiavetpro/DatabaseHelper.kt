@@ -50,6 +50,28 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "guiavet.db",
         } finally { db.endTransaction() }
     }
 
+    /** Atomic import; never replaces a user's current record. */
+    fun restoreFullBackup(records: BackupRecords): Int {
+        val db = writableDatabase
+        var added = 0
+        db.beginTransaction()
+        try {
+            listOf(MEDICINE to records.medicines, QUOTE to records.quotes).forEach { (kind, rows) ->
+                rows.forEach { record ->
+                    val values = ContentValues().apply {
+                        put("id", record.getString("id"))
+                        put("kind", kind)
+                        put("payload", record.toString())
+                        put("changed", System.currentTimeMillis())
+                    }
+                    if (db.insertWithOnConflict("records", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L) added++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return added
+    }
+
     fun delete(kind: String, id: String) {
         writableDatabase.delete("records", "kind=? AND id=?", arrayOf(kind, id))
     }
