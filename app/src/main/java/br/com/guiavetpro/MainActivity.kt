@@ -1,0 +1,41 @@
+package br.com.guiavetpro
+
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+
+class MainActivity : ScreenActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+    }
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        page("GuiaVet Pro", home = true)
+        val hero = card(top = 0).apply { background = rounded(Color.rgb(20, 83, 45), 18) }
+        add(hero, text("Seu guia veterinário", 26, Color.WHITE, true))
+        add(hero, text("Organize medicamentos e calcule seus orçamentos de telas.", 15, Color.rgb(220, 252, 231)), 8)
+        add(content, text("Ferramentas", 19, ink, true), 24)
+
+        val medicines = card()
+        add(medicines, text("Medicamentos", 20, ink, true))
+        add(medicines, text("${db.list(DatabaseHelper.MEDICINE).size} fichas cadastradas", 14, muted), 5)
+        add(medicines, text("Consulte por nome, princípio ativo ou uso. Organize fichas e favoritos.", 15, muted), 6)
+        add(medicines, button("Abrir medicamentos") {
+            startActivity(Intent(this, MedicamentosActivity::class.java))
+        }, 14)
+
+        val q = card()
+        add(q, text("Calculadora de telas", 20, ink, true))
+        add(q, text("${db.list(DatabaseHelper.QUOTE).size} orçamentos salvos", 14, muted), 5)
+        add(q, text("Calcule por metro quadrado, metro linear ou rolo fechado.", 15, muted), 6)
+        add(q, button("Abrir calculadora") {
+            startActivity(Intent(this, CalculadoraActivity::class.java))
+        }, 14)
+
+        add(content, text("Dados armazenados neste aparelho. O guia não substitui avaliação veterinária.", 13, muted), 20)
+    }
+}
