@@ -36,6 +36,13 @@ class MainActivity : ScreenActivity() {
             startActivity(Intent(this, CalculadoraActivity::class.java))
         }, 14)
 
+        val admin = card()
+        add(admin, text("Administração", 20, ink, true))
+        add(admin, text("Painel protegido por PIN, com backup completo e informações de versão.", 14, muted), 6)
+        add(admin, button("Abrir painel administrativo", false) {
+            startActivity(Intent(this, AdminActivity::class.java))
+        }, 12)
+
         add(content, text("Dados armazenados neste aparelho. O guia não substitui avaliação veterinária.", 13, muted), 20)
     }
 }
