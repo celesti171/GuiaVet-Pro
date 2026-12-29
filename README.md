@@ -2,22 +2,30 @@
 
 Aplicativo Android nativo em português, feito em Kotlin e XML. Organiza fichas de medicamentos veterinários e calcula orçamentos de telas.
 
-## Catálogo experimental (v0.3.0)
+## Catálogo e calculadora veterinária (v0.4.0)
 
-A tela Medicamentos agora separa o catálogo inicial das fichas pessoais. O catálogo é fixo nesta versão, pesquisável pelos filtros, e não altera os registros existentes nem os backups. É possível criar uma cópia pessoal editável de cada ficha e substituir ou selecionar uma imagem.
+- A calculadora possui acesso direto na tela inicial e também em cada ficha. Selecione a marca, concentração e espécie; a fórmula vem da referência específica, sem dose genérica de ivermectina.
+- O catálogo inclui oito ivermectinas da foto enviada, Colosso Pour On, Defenza (MSD) e RealPET. RealPET permanece sem cálculo até identificação da apresentação. A entrada genérica anterior de ivermectina 1,5% foi substituída pelas apresentações identificadas.
+- As regras de volume são separadas por produto e espécie; há também limite total quando previsto (Colosso) e tabela de apresentações (Defenza). As espécies não confirmadas não aparecem como opções.
+- As fontes consultadas estão disponíveis nas fichas e na calculadora. Algumas referências são reproduções ou transcrições, não a bula atual do fabricante; confira a embalagem e bula do lote. As divergências de carência foram sinalizadas.
+- O cálculo exige confirmação da bula do lote e da orientação veterinária, além de idade mínima e restrições quando aplicáveis. Resultado matemático, não uma prescrição. O volume é exibido com até quatro casas decimais, truncadas quando necessário.
+- Fichas pessoais e backups não são alterados. Imagens oficiais do Colosso e Defenza continuam disponíveis via internet; fotos isoladas das demais apresentações estão pendentes.
+- A calculadora de orçamentos de telas permanece independente.
 
-- Colosso Pour On: resumo da bula Ourofino, referência matemática por peso, limite máximo conforme bula e informações de carência.
-- Defenza (MSD): apresentações por faixa de peso, condicionadas à conferência da marca e do rótulo. A ferramenta não calcula combinações para cães acima de 56 kg.
-- RealPET e Ivermectina Gold 1,5%: fichas pendentes, sem dose automática e sem imagem de outro produto.
-- As imagens oficiais do Colosso e do Defenza são carregadas de URLs dos fabricantes ao abrir suas fichas, com opção de tentar novamente; dependem da conexão.
-- Os cálculos exigem peso, idade mínima e confirmação de conferência do produto e orientação veterinária. Não fornecem prescrição, diagnóstico ou garantia de adequação clínica.
+### Referências por produto
 
-Fontes consultadas:
+- https://hmg-institucional.ourofino.com/wp-content/uploads/2024/07/BUL_50006733_50006736_50006738_0325_OF00_KIT_COLOSSO_POUR_ON_PP-VD-1.pdf
+- https://www.bulario.vet.br/2016/08/bula-ivermax-gold-dispec-do-brasil-ind.html
+- https://www.ivomec.com.br/storage/produtos/ivomec_gold_bula_1721150269.pdf
+- https://www.ivomec.com.br/storage/produtos/ivomec_injetavel_bula_1721150354.pdf
+- https://calculadorarural.com.br/produtos-veterinarios/ivermic
+- https://integracao.bartofil.com.br/manual-bula/Ivermin_Ivermectina_Injetavel_Calbos_1ml_107776.pdf
+- https://biofarm.ideatoreamericas.com/wp-content/uploads/2023/09/Bula-Biomectina.pdf
+- https://integracao.bartofil.com.br/manual-bula/Ivermic_Supremme_Inj_50ml_Microsules_134850.pdf
+- https://integracao.bartofil.com.br/manual-bula/Ivermic_%2B_Ad3e_500ml_Microsules_134611.pdf
+- https://www.msd-saude-animal.com.br/produto/defenza/
 
-- [Bula Colosso Pour On — Ourofino](https://hmg-institucional.ourofino.com/wp-content/uploads/2024/07/BUL_50006733_50006736_50006738_0325_OF00_KIT_COLOSSO_POUR_ON_PP-VD-1.pdf).
-- [Defenza — MSD Saúde Animal](https://www.msd-saude-animal.com.br/produto/defenza/), resumo de bula e tabela de dosagem.
-
-Testes adicionados: `CatalogDoseCalculatorTest` (limite de volume, faixas de comprimidos, entradas inválidas e limites de peso).
+Testes: `CatalogDoseCalculatorTest` verifica fórmulas por espécie, oito apresentações, bloqueio de ficha pendente, tabelas, limites e entradas inválidas.
 
 ## Recursos
 

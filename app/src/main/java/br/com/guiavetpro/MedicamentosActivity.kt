@@ -21,6 +21,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 class MedicamentosActivity : ScreenActivity() {
+    private val doseOnly get() = intent.getBooleanExtra("dose_only", false)
     private var editing = false
     private var search = ""
     private var category = "Todas"
@@ -45,6 +46,7 @@ class MedicamentosActivity : ScreenActivity() {
         editing = false
         photoStatus = null
         photoPreview = null
+        if (doseOnly) { showDoseList(); return }
         page("Medicamentos")
         add(content, button("+ Cadastrar medicamento") { form(null) })
         actions(content, button("Importar JSON", false) {
@@ -152,7 +154,7 @@ class MedicamentosActivity : ScreenActivity() {
         add(c, text(product.title, 20, ink, true), 6)
         add(c, text(product.active, 15, green, true), 4)
         add(c, text("${product.category}  •  ${product.species}", 14, muted), 5)
-        add(c, button("Ver ficha e calculadora", false) { catalogDetails(product) }, 10)
+        actions(c, button("Ver ficha", false) { catalogDetails(product) }, button("Calculadora", false) { showDoseScreen(product) })
     }
 
     private fun catalogDetails(product: CatalogProduct) {
@@ -189,7 +191,7 @@ class MedicamentosActivity : ScreenActivity() {
             add(hero, button("Carregar imagem oficial", false) { loadPhoto() }, 8)
             loadPhoto()
         } else {
-            add(hero, text("Foto pendente: é necessário identificar a embalagem exata.", 14, muted), 12)
+            add(hero, text("Foto individual da apresentação ainda não disponível.", 14, muted), 12)
         }
         val info = card()
         listOf("Espécie" to product.species, "Categoria" to product.category, "Indicações" to product.uses,
@@ -199,7 +201,8 @@ class MedicamentosActivity : ScreenActivity() {
             add(info, text(value, 15, ink), 4)
         }
         if (product.hasReference) {
-            add(info, button("Consultar bula do fabricante", false) {
+            add(info, text(product.sourceLabel, 13, muted), 10)
+            add(info, button("Consultar fonte / bula", false) {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(product.sourceUrl))) }
                 catch (_: ActivityNotFoundException) { notice("Nenhum navegador disponível.") }
             }, 14)
@@ -221,57 +224,123 @@ class MedicamentosActivity : ScreenActivity() {
         }, 14)
     }
 
+    private fun showDoseList() {
+        editing = false
+        page("Calculadora veterinária")
+        add(content, text("Escolha o medicamento exato. Cada apresentação possui sua própria regra e espécies autorizadas.", 15, muted))
+        val queryCard = card()
+        val query = field(queryCard, "Pesquisar medicamento", maxLength = 200)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        add(content, rows)
+        fun update() {
+            rows.removeAllViews()
+            val matches = CatalogProduct.values().filter {
+                normalized(it.title + " " + it.active + " " + it.aliases).contains(normalized(query.text.toString()))
+            }
+            if (matches.isEmpty()) add(rows, text("Nenhum medicamento encontrado.", 15, muted), 16)
+            matches.forEach { product ->
+                val c = card(rows)
+                add(c, text(product.title, 20, ink, true))
+                add(c, text(product.active, 15, green, true), 5)
+                add(c, text(product.species, 14, muted), 5)
+                add(c, text(if (product.rules.isEmpty()) "Cálculo indisponível: identificação pendente."
+                    else product.rules.map { it.formula.description }.distinct().joinToString(" / "), 14, ink), 8)
+                add(c, button(if (product.rules.isEmpty()) "Ver pendência" else "Calcular pela bula") { showDoseScreen(product) }, 10)
+            }
+        }
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { update() }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        update()
+    }
+
+    private fun showDoseScreen(product: CatalogProduct) {
+        editing = true
+        page("Calculadora pela bula", back = { showList() })
+        val c = card(top = 0)
+        add(c, text(product.title, 25, ink, true))
+        add(c, text(product.active, 17, green, true), 4)
+        add(c, text(product.status, 13, muted), 6)
+        add(c, text("Cuidados", 14, muted, true), 14)
+        add(c, text(product.warnings, 15, ink), 4)
+        add(c, text("Carência", 14, muted, true), 12)
+        add(c, text(product.withdrawal, 15, ink), 4)
+        if (product.hasReference) {
+            add(c, text(product.sourceLabel, 13, muted), 12)
+            add(c, button("Consultar fonte / bula", false) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(product.sourceUrl))) }
+                catch (_: ActivityNotFoundException) { notice("Nenhum navegador disponível.") }
+            }, 8)
+        }
+        catalogCalculator(product)
+        add(content, button("Ver ficha completa", false) { catalogDetails(product) }, 10)
+    }
+
     private fun catalogCalculator(product: CatalogProduct) {
         val c = card()
-        add(c, text("Calculadora de dosagem", 21, ink, true))
-        if (!product.hasReference) {
-            add(c, text("Bloqueada nesta ficha: falta confirmar fabricante, apresentação e bula.", 15, muted), 8)
+        add(c, text("Calculadora pela bula", 21, ink, true))
+        if (!product.hasReference || product.rules.isEmpty()) {
+            add(c, text("Bloqueada: falta confirmar fabricante, apresentação, espécie e bula.", 15, muted), 8)
             return
         }
-        val isColosso = product == CatalogProduct.COLOSSO
-        add(c, text("Referência da bula • ${product.species}", 14, green, true), 8)
-        add(c, text(if (isColosso) "Volume tópico em mL com limite de 50 mL."
-            else "Apresentação do comprimido conforme a faixa de peso. Não é volume em mL.", 14, muted), 6)
-        val weight = field(c, "Peso do animal (kg)", numeric = true, maxLength = 7)
-        weight.hint = if (isColosso) "Ex.: 300" else "Ex.: 12,5"
-        val age = field(c, if (isColosso) "Idade do bovino (meses completos)" else "Idade do cão (semanas completas)",
-            numeric = true, maxLength = 4)
-        age.inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        val confirmed = CheckBox(this).apply {
-            text = "Conferi o produto, espécie, bula do lote, contraindicações e orientação do médico-veterinário."
-        }
-        add(c, confirmed, 12)
-        val result = text("Informe peso e idade para consultar a referência.", 17, ink, true)
-        val calculate = button("Calcular referência") {
-            result.text = try {
-                require(confirmed.isChecked) { "Confirme as verificações acima antes de calcular." }
-                val ageValue = age.text.toString().toIntOrNull()
-                require(ageValue != null && ageValue >= (if (isColosso) 3 else 8)) {
-                    if (isColosso) "Idade mínima da bula: 3 meses." else "Idade mínima da bula: 8 semanas."
-                }
-                val kg = CatalogDoseCalculator.weight(weight.text.toString())
-                if (isColosso) {
-                    val ml = CatalogDoseCalculator.colossoMl(kg).toPlainString().replace('.', ',')
-                    "Volume de referência: $ml mL • uso tópico"
-                } else {
-                    val mg = CatalogDoseCalculator.defenzaMg(kg)
-                    "Apresentação de referência: 1 comprimido de $mg mg"
-                }
-            } catch (e: IllegalArgumentException) { e.message ?: "Confira os dados." }
-        }
-        add(c, calculate, 12)
-        add(c, result, 14)
-        val clear = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                result.text = "Dados alterados. Calcule novamente."
+        add(c, text("Regra específica do produto. Confira a referência antes do cálculo.", 14, muted), 6)
+        val options = listOf("Selecione a espécie") + product.rules.map { it.species }
+        val multiple = product.rules.size > 1
+        val selector = if (multiple) choice(c, "Espécie", options) else null
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        add(c, panel, 10)
+
+        fun renderRule(rule: DoseRule?) {
+            panel.removeAllViews()
+            if (rule == null) {
+                add(panel, text("Selecione a espécie para carregar a regra correta.", 15, muted), 6)
+                return
             }
-            override fun afterTextChanged(s: Editable?) = Unit
+            add(panel, text(rule.species, 15, green, true), 4)
+            add(panel, text(rule.formula.description, 22, ink, true), 8)
+            add(panel, text("Via de administração: ${rule.route}", 14, muted), 6)
+            val weight = field(panel, "Peso do animal (kg)", numeric = true, maxLength = 7)
+            weight.hint = "Ex.: 300 ou 12,5"
+            val age = if (rule.minAge == null) null else field(panel, "Idade (${rule.ageUnit} completos)", numeric = true, maxLength = 4).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            }
+            val checks = (listOf("Conferi a marca, concentração, espécie, bula do lote, contraindicações e orientação veterinária.") + rule.confirmations).map { label ->
+                CheckBox(this).apply { text = label; add(panel, this, 8) }
+            }
+            val result = text("Informe os dados e confirme as verificações.", 17, ink, true)
+            add(panel, button("Calcular referência") {
+                result.text = try {
+                    require(checks.all { it.isChecked }) { "Confirme todas as verificações acima." }
+                    val kg = CatalogDoseCalculator.weight(weight.text.toString())
+                    rule.calculate(kg, age?.text?.toString()?.toIntOrNull())
+                } catch (e: IllegalArgumentException) { e.message ?: "Confira os dados." }
+            }, 12)
+            add(panel, result, 14)
+            val clear = object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    result.text = "Dados alterados. Calcule novamente."
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            }
+            weight.addTextChangedListener(clear)
+            age?.addTextChangedListener(clear)
+            checks.forEach { check -> check.setOnCheckedChangeListener { _, _ -> result.text = "Confirmação alterada. Calcule novamente." } }
+            add(panel, text("Consulta matemática, não uma prescrição. Volumes exibidos com até 4 casas decimais; não arredonde por conta própria para administrar. Confirme a dose, via e carência com o veterinário.", 13, muted), 12)
         }
-        weight.addTextChangedListener(clear)
-        age.addTextChangedListener(clear)
-        confirmed.setOnCheckedChangeListener { _, _ -> result.text = "Confirmação alterada. Calcule novamente." }
-        add(c, text("Consulta matemática da bula, não uma prescrição. Confira condições do animal, via e carência com o veterinário.", 13, muted), 12)
+        if (selector == null) {
+            renderRule(product.rules.single())
+        } else {
+            renderRule(null)
+            selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    renderRule(product.rules.getOrNull(position - 1))
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) { renderRule(null) }
+            }
+        }
     }
 
     private fun details(item: JSONObject) {

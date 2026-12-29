@@ -17,7 +17,7 @@ class MainActivity : ScreenActivity() {
         page("GuiaVet Pro", home = true)
         val hero = card(top = 0).apply { background = rounded(Color.rgb(20, 83, 45), 18) }
         add(hero, text("Seu guia veterinário", 26, Color.WHITE, true))
-        add(hero, text("Organize medicamentos e calcule seus orçamentos de telas.", 15, Color.rgb(220, 252, 231)), 8)
+        add(hero, text("Consulte medicamentos, cálculos pela bula e orçamentos de telas.", 15, Color.rgb(220, 252, 231)), 8)
         add(content, text("Ferramentas", 19, ink, true), 24)
 
         val medicines = card()
@@ -27,6 +27,13 @@ class MainActivity : ScreenActivity() {
         add(medicines, button("Abrir medicamentos") {
             startActivity(Intent(this, MedicamentosActivity::class.java))
         }, 14)
+
+        val doses = card()
+        add(doses, text("Calculadora veterinária", 20, ink, true))
+        add(doses, text("Escolha a marca e espécie para consultar o cálculo conforme a bula.", 15, muted), 6)
+        add(doses, button("Calcular pela bula") {
+            startActivity(Intent(this, MedicamentosActivity::class.java).putExtra("dose_only", true))
+        }, 12)
 
         val q = card()
         add(q, text("Calculadora de telas", 20, ink, true))

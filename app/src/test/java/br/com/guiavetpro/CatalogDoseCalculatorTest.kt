@@ -30,4 +30,36 @@ class CatalogDoseCalculatorTest {
     @Test(expected = IllegalArgumentException::class) fun colossoRejectsNegative() {
         CatalogDoseCalculator.colossoMl(BigDecimal("-100"))
     }
+
+    @Test fun ivermectinProductsHaveIndependentRules() {
+        val products = listOf(CatalogProduct.IVERMAX_GOLD, CatalogProduct.IVOMEC_GOLD,
+            CatalogProduct.IVOMEC_INJETAVEL, CatalogProduct.IVERMIC, CatalogProduct.IVERMIN,
+            CatalogProduct.BIOMECTINA, CatalogProduct.IVERMIC_SUPREMME, CatalogProduct.IVERMIC_AD3E)
+        products.forEach { product ->
+            val rule = product.rules.single { it.species == "Bovinos" }
+            assertEquals("1 mL para cada 50 kg", rule.formula.description)
+            assertEquals("6", (rule.formula as DoseFormula.Volume).amount(w("300")).toPlainString())
+            org.junit.Assert.assertTrue(product.hasReference)
+            org.junit.Assert.assertFalse(product.rules.any { it.species == "Equinos" })
+        }
+        assertEquals(8, products.size)
+    }
+
+    @Test fun speciesSpecificFormula() {
+        val product = CatalogProduct.IVERMIC_AD3E
+        val swine = product.rules.single { it.species == "Suínos" }.formula as DoseFormula.Volume
+        val bovine = product.rules.single { it.species == "Bovinos" }.formula as DoseFormula.Volume
+        assertEquals("1", swine.amount(w("33")).toPlainString())
+        assertEquals("0.66", bovine.amount(w("33")).toPlainString())
+        assertEquals("1.5151", swine.amount(w("50")).toPlainString())
+        assertEquals(listOf("Bovinos"), CatalogProduct.IVOMEC_INJETAVEL.rules.map { it.species })
+    }
+
+    @Test fun unverifiedProductBlocked() {
+        org.junit.Assert.assertTrue(CatalogProduct.REALPET.rules.isEmpty())
+        org.junit.Assert.assertTrue(CatalogProduct.values().filter { it.hasReference }.all { it.rules.isNotEmpty() })
+    }
+    @Test(expected = IllegalArgumentException::class) fun rejectsUnderAge() {
+        CatalogProduct.COLOSSO.rules.single().calculate(w("100"), 2)
+    }
 }
