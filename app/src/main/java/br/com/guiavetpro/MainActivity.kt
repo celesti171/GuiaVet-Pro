@@ -22,8 +22,8 @@ class MainActivity : ScreenActivity() {
 
         val medicines = card()
         add(medicines, text("Medicamentos", 20, ink, true))
-        add(medicines, text("${db.list(DatabaseHelper.MEDICINE).size} fichas cadastradas", 14, muted), 5)
-        add(medicines, text("Consulte por nome, princípio ativo ou uso. Organize fichas e favoritos.", 15, muted), 6)
+        add(medicines, text("${CatalogProduct.values().size} produtos no catálogo  •  ${db.list(DatabaseHelper.MEDICINE).size} fichas pessoais", 14, muted), 5)
+        add(medicines, text("Consulte bulas, imagens e calculadoras de referência. Organize suas fichas e favoritos.", 15, muted), 6)
         add(medicines, button("Abrir medicamentos") {
             startActivity(Intent(this, MedicamentosActivity::class.java))
         }, 14)

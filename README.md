@@ -2,6 +2,23 @@
 
 Aplicativo Android nativo em português, feito em Kotlin e XML. Organiza fichas de medicamentos veterinários e calcula orçamentos de telas.
 
+## Catálogo experimental (v0.3.0)
+
+A tela Medicamentos agora separa o catálogo inicial das fichas pessoais. O catálogo é fixo nesta versão, pesquisável pelos filtros, e não altera os registros existentes nem os backups. É possível criar uma cópia pessoal editável de cada ficha e substituir ou selecionar uma imagem.
+
+- Colosso Pour On: resumo da bula Ourofino, referência matemática por peso, limite máximo conforme bula e informações de carência.
+- Defenza (MSD): apresentações por faixa de peso, condicionadas à conferência da marca e do rótulo. A ferramenta não calcula combinações para cães acima de 56 kg.
+- RealPET e Ivermectina Gold 1,5%: fichas pendentes, sem dose automática e sem imagem de outro produto.
+- As imagens oficiais do Colosso e do Defenza são carregadas de URLs dos fabricantes ao abrir suas fichas, com opção de tentar novamente; dependem da conexão.
+- Os cálculos exigem peso, idade mínima e confirmação de conferência do produto e orientação veterinária. Não fornecem prescrição, diagnóstico ou garantia de adequação clínica.
+
+Fontes consultadas:
+
+- [Bula Colosso Pour On — Ourofino](https://hmg-institucional.ourofino.com/wp-content/uploads/2024/07/BUL_50006733_50006736_50006738_0325_OF00_KIT_COLOSSO_POUR_ON_PP-VD-1.pdf).
+- [Defenza — MSD Saúde Animal](https://www.msd-saude-animal.com.br/produto/defenza/), resumo de bula e tabela de dosagem.
+
+Testes adicionados: `CatalogDoseCalculatorTest` (limite de volume, faixas de comprimidos, entradas inválidas e limites de peso).
+
 ## Recursos
 
 - Medicamentos: cadastro, edição, exclusão, busca por nome, princípio ativo ou uso, filtro por categoria, favoritos, espécies, indicação registrada pelo usuário, alertas e fotos por arquivo ou URL HTTPS.
@@ -10,8 +27,8 @@ Aplicativo Android nativo em português, feito em Kotlin e XML. Organiza fichas 
 - Sobra: quantidade base × (1 + sobra/100). A quantidade de m²/metros é arredondada para cima a duas casas; os rolos são arredondados para cima a unidades inteiras. Total = quantidade final × preço unitário + extras, arredondado a centavos.
 - Orçamentos: cadastro, edição, exclusão e compartilhamento de texto via WhatsApp ou menu do Android.
 - Painel administrativo local: PIN definido pelo usuário, bloqueio temporário após cinco tentativas, totais, backup completo e acesso ao histórico de versões. O PIN protege o painel, não restringe as telas normais nem criptografa o banco.
-- Armazenamento SQLite no aparelho, sem conta, sem backend e sem catálogo clínico pré-preenchido. O arquivo exportado pode conter as fichas e fotos em texto JSON; guarde-o em local privado.
-- As fotos por URL só são baixadas quando o usuário toca em carregar foto. Não fornecemos recomendação clínica ou posologia.
+- Armazenamento SQLite no aparelho, sem conta, sem backend e com catálogo experimental separado dos dados pessoais. O arquivo exportado pode conter as fichas e fotos em texto JSON; guarde-o em local privado.
+- As fotos das fichas pessoais são baixadas quando o usuário toca em carregar foto. O catálogo experimental consulta imagens oficiais e oferece cálculos de referência de bula, sem prescrever tratamentos.
 
 ## Gerar APK no GitHub (inclusive pelo celular)
 

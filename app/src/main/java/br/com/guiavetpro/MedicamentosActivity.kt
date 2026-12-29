@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.net.Uri
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -57,9 +58,9 @@ class MedicamentosActivity : ScreenActivity() {
         val filter = card()
         val query = field(filter, "Pesquisar", search, maxLength = 200)
         query.hint = "Nome, princípio ativo ou uso"
-        val categories = listOf("Todas") + db.list(DatabaseHelper.MEDICINE).map {
+        val categories = listOf("Todas") + (db.list(DatabaseHelper.MEDICINE).map {
             it.optString("category").ifBlank { "Sem categoria" }
-        }.distinct().sorted().filter { it != "Todas" }
+        } + CatalogProduct.values().map { it.category }).distinct().sorted().filter { it != "Todas" }
         if (category !in categories) category = "Todas"
         val spinner = choice(filter, "Categoria", categories, categories.indexOf(category))
         val favorites = CheckBox(this).apply {
@@ -79,8 +80,18 @@ class MedicamentosActivity : ScreenActivity() {
                     (category == "Todas" || category == it.optString("category").ifBlank { "Sem categoria" }) &&
                     (!favoritesOnly || it.optBoolean("favorite"))
             }
-            count.text = "${items.size} medicamento(s)"
-            if (items.isEmpty()) {
+            val catalog = CatalogProduct.values().filter { product ->
+                !favoritesOnly && (category == "Todas" || category == product.category) &&
+                    normalized(listOf(product.title, product.aliases, product.active, product.uses, product.species)
+                        .joinToString(" ")).contains(normalized(search))
+            }
+            count.text = "${catalog.size} no catálogo  •  ${items.size} fichas pessoais"
+            if (catalog.isNotEmpty()) {
+                add(rows, text("Catálogo inicial", 19, ink, true), 10)
+                catalog.forEach { product -> catalogCard(rows, product) }
+            }
+            if (items.isNotEmpty()) add(rows, text("Meus medicamentos", 19, ink, true), 18)
+            if (items.isEmpty() && catalog.isEmpty()) {
                 val empty = card(rows)
                 add(empty, text("Nenhum medicamento encontrado", 16, ink, true))
                 add(empty, text("Cadastre uma ficha ou altere os filtros.", 14, muted), 6)
@@ -135,6 +146,134 @@ class MedicamentosActivity : ScreenActivity() {
         })
     }
 
+    private fun catalogCard(parent: LinearLayout, product: CatalogProduct) {
+        val c = card(parent)
+        add(c, text(product.status, 13, if (product == CatalogProduct.COLOSSO) green else muted, true))
+        add(c, text(product.title, 20, ink, true), 6)
+        add(c, text(product.active, 15, green, true), 4)
+        add(c, text("${product.category}  •  ${product.species}", 14, muted), 5)
+        add(c, button("Ver ficha e calculadora", false) { catalogDetails(product) }, 10)
+    }
+
+    private fun catalogDetails(product: CatalogProduct) {
+        editing = true
+        page("Ficha do catálogo", back = { showList() })
+        val hero = card(top = 0)
+        add(hero, text(product.status, 13, if (product == CatalogProduct.COLOSSO) green else muted, true))
+        add(hero, text(product.title, 25, ink, true), 6)
+        add(hero, text(product.active, 17, green, true), 4)
+        if (product.photoUrl.isNotBlank()) {
+            val preview = imageView(hero)
+            val status = text("Imagem oficial: ${product.photoCredit}", 12, muted)
+            add(hero, status, 6)
+            fun loadPhoto() {
+                status.text = "Carregando imagem oficial…"
+                Thread {
+                    try {
+                        val bitmap = PhotoTools.loadUrl(product.photoUrl)
+                        runOnUiThread {
+                            if (!isDestroyed && preview.isAttachedToWindow) {
+                                preview.setImageBitmap(bitmap)
+                                status.text = product.photoCredit
+                            } else bitmap.recycle()
+                        }
+                    } catch (_: Exception) {
+                        runOnUiThread {
+                            if (!isDestroyed && preview.isAttachedToWindow) {
+                                status.text = "Imagem indisponível. Requer internet. Fonte: ${product.photoCredit}."
+                            }
+                        }
+                    }
+                }.start()
+            }
+            add(hero, button("Carregar imagem oficial", false) { loadPhoto() }, 8)
+            loadPhoto()
+        } else {
+            add(hero, text("Foto pendente: é necessário identificar a embalagem exata.", 14, muted), 12)
+        }
+        val info = card()
+        listOf("Espécie" to product.species, "Categoria" to product.category, "Indicações" to product.uses,
+            "Via / apresentação" to product.administration, "Cuidados" to product.warnings,
+            "Carência" to product.withdrawal).forEach { (title, value) ->
+            add(info, text(title, 13, muted, true), 10)
+            add(info, text(value, 15, ink), 4)
+        }
+        if (product.hasReference) {
+            add(info, button("Consultar bula do fabricante", false) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(product.sourceUrl))) }
+                catch (_: ActivityNotFoundException) { notice("Nenhum navegador disponível.") }
+            }, 14)
+        } else {
+            add(info, text("Sem bula confirmada. Não use esta ficha como recomendação clínica.", 14, muted), 12)
+        }
+        catalogCalculator(product)
+        add(content, button("Criar ficha pessoal editável", false) {
+            form(JSONObject().apply {
+                put("name", product.title)
+                put("active", product.active)
+                put("category", product.category)
+                put("species", product.species)
+                put("uses", product.uses)
+                put("alert", listOf(product.warnings, "Carência: ${product.withdrawal}", product.sourceUrl)
+                    .filter { it.isNotBlank() }.joinToString("\n"))
+                put("photoUrl", product.photoUrl)
+            })
+        }, 14)
+    }
+
+    private fun catalogCalculator(product: CatalogProduct) {
+        val c = card()
+        add(c, text("Calculadora de dosagem", 21, ink, true))
+        if (!product.hasReference) {
+            add(c, text("Bloqueada nesta ficha: falta confirmar fabricante, apresentação e bula.", 15, muted), 8)
+            return
+        }
+        val isColosso = product == CatalogProduct.COLOSSO
+        add(c, text("Referência da bula • ${product.species}", 14, green, true), 8)
+        add(c, text(if (isColosso) "Volume tópico em mL com limite de 50 mL."
+            else "Apresentação do comprimido conforme a faixa de peso. Não é volume em mL.", 14, muted), 6)
+        val weight = field(c, "Peso do animal (kg)", numeric = true, maxLength = 7)
+        weight.hint = if (isColosso) "Ex.: 300" else "Ex.: 12,5"
+        val age = field(c, if (isColosso) "Idade do bovino (meses completos)" else "Idade do cão (semanas completas)",
+            numeric = true, maxLength = 4)
+        age.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        val confirmed = CheckBox(this).apply {
+            text = "Conferi o produto, espécie, bula do lote, contraindicações e orientação do médico-veterinário."
+        }
+        add(c, confirmed, 12)
+        val result = text("Informe peso e idade para consultar a referência.", 17, ink, true)
+        val calculate = button("Calcular referência") {
+            result.text = try {
+                require(confirmed.isChecked) { "Confirme as verificações acima antes de calcular." }
+                val ageValue = age.text.toString().toIntOrNull()
+                require(ageValue != null && ageValue >= (if (isColosso) 3 else 8)) {
+                    if (isColosso) "Idade mínima da bula: 3 meses." else "Idade mínima da bula: 8 semanas."
+                }
+                val kg = CatalogDoseCalculator.weight(weight.text.toString())
+                if (isColosso) {
+                    val ml = CatalogDoseCalculator.colossoMl(kg).toPlainString().replace('.', ',')
+                    "Volume de referência: $ml mL • uso tópico"
+                } else {
+                    val mg = CatalogDoseCalculator.defenzaMg(kg)
+                    "Apresentação de referência: 1 comprimido de $mg mg"
+                }
+            } catch (e: IllegalArgumentException) { e.message ?: "Confira os dados." }
+        }
+        add(c, calculate, 12)
+        add(c, result, 14)
+        val clear = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                result.text = "Dados alterados. Calcule novamente."
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        }
+        weight.addTextChangedListener(clear)
+        age.addTextChangedListener(clear)
+        confirmed.setOnCheckedChangeListener { _, _ -> result.text = "Confirmação alterada. Calcule novamente." }
+        add(c, text("Consulta matemática da bula, não uma prescrição. Confira condições do animal, via e carência com o veterinário.", 13, muted), 12)
+    }
+
     private fun details(item: JSONObject) {
         editing = true
         page("Ficha do medicamento", back = { showList() })
@@ -172,7 +311,7 @@ class MedicamentosActivity : ScreenActivity() {
     private fun form(existing: JSONObject?) {
         editing = true
         draftPhoto = existing?.optString("photo") ?: ""
-        page(if (existing == null) "Novo medicamento" else "Editar medicamento", back = { showList() })
+        page(if (existing?.optString("id").isNullOrBlank()) "Novo medicamento" else "Editar medicamento", back = { showList() })
         val c = card(top = 0)
         add(c, text("Informações do medicamento", 19, ink, true))
         val name = field(c, "Nome comercial *", existing?.optString("name") ?: "", maxLength = 200)
